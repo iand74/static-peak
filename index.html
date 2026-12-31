@@ -564,22 +564,24 @@ class Rider{
  step(dt,I,ev){const f=V(),n=this.n??=V(0,1,0);
   if(this.hex>0)this.hex-=dt;
   if(this.st=='crash'){this.crT-=dt;const h=H(this.x,this.d);this.v.multiplyScalar(exp(-1.1*dt));this.v.y-=G*dt;this.move(dt);const h2=H(this.x,this.d);if(this.y<h2){this.y=h2;const s=hypot(this.v.x,this.v.z);this.v.y=max(this.v.y,(h2-h)/dt)*.9;if(s>5&&rnd()<dt*9){this.v.y+=1.6;ev('puff',this,.6)}}
-   this.flip-=dt*(2+hypot(this.v.x,this.v.z)*.45)*clamp(this.crT*1.5);if(this.crT<=0){this.st='ground';this.flip=this.spin=0;this.psi=head(this.s+5);const s=9;this.v.set(sin(this.psi)*s,0,-cos(this.psi)*s);this.y=H(this.x,this.d);this.P.ab=1}return}
+   this.flip-=dt*(2+hypot(this.v.x,this.v.z)*.45)*clamp(this.crT*1.5);if(this.crT<=0){this.st='ground';this.flip=this.spin=0;this.psi=head(this.s+5);const s=this.i?9:15;this.v.set(sin(this.psi)*s,0,-cos(this.psi)*s);this.y=H(this.x,this.d);this.P.ab=1}return}
   if(this.st=='rail'){const r=this.rail,s=clamp(this.rv+=dt*(I.boost&&this.meter>0?9:r.sc?5:2.5),15,48);this.rt+=s*dt/r.L;const t=this.rt,q=r.at(t),l=hypot(q[3],q[4],q[5])||1;this.x=q[0];this.d=q[2];this.y=q[1]+(r.sc?.165:.08);this.s=lerp(r.d0,r.d1,min(1,t));if(r.sc&&t<1)this.u=0;else this.track();this.v.set(q[3]/l*s,q[4]/l*s,-q[5]/l*s);this.psi=atan2(this.v.x,-this.v.z);this.rs+=dt;ev('grind',this);this.n.set(0,1,0);
    this.spin=lerp(this.spin,this.sl,1-exp(-9*dt));const go=this.held&&!I.jump;this.chg=I.jump?min(1,this.chg+dt*1.6):0;if(go&&!(r.sc&&t<.86)||t>=1){const p=go?4.6:1.6,R=this.rs;ev('trick',this,r.sc&&t>.8?'Rail Shortcut':'Rail '+(R>1.4?'Full Slide':'Slide'),(r.sc&&t>.8?900:200)+R*450|0);this.launch(p,ev);this.spin=this.sl;this.rs=1;this.tS=0}this.held=I.jump;return}
   const sp=this.spd();
   if(this.st=='ground'){
    const x=this.x,d=this.d,e=.5,S=sin(this.psi),C=cos(this.psi),h0=H(x,d,1,this.s),sf=(h0-H(x-S*e,d-C*e,1,this.s))/e,sr=(H(x+C*e,d-S*e,1,this.s)-H(x-C*e,d+S*e,1,this.s))/(2*e),sx=sf*S+sr*C,sd=sf*C-sr*S;n.set(-sx,1,sd).normalize();
-   const push=!this.fin&&sp<9&&this.s<32;
+   const push=!this.fin&&(sp<9&&this.s<32||!this.i&&sp<7&&!I.brake);
    const yr=(this.kT*I.steer*(I.brake?2.9:2.25)/(1+sp*.028))*(.35+.65*clamp(sp/7));const psi0=this.psi;this.yr=lerp(this.yr,yr,1-exp(-9*dt));this.psi+=this.yr*dt;
-   const kv=kap(this.s+sp*.12)*sp,tr=head(this.s+sp*.3);if(!this.i)this.psi+=(kv*(abs(I.steer)<.1?.75:.45)+(abs(I.steer)<.1?(tr-this.psi)*1.1-clamp(this.cu()/7,-1,1)*.16:0))*dt;this.psi=clamp(this.psi,tr-1.1,tr+1.1);this.om=lerp(this.om||0,(this.psi-psi0)/dt,1-exp(-14*dt));this.bk=lerp(this.bk||0,Math.atan(sr),1-exp(-12*dt));
+   const kv=kap(this.s+sp*.12)*sp,tr=head(this.s+sp*.3);if(!this.i){// the board follows part of each bend whether or not you steer; the rest is yours. Let go for long and the help fades out
+    const on=abs(I.steer)>.1;this.idle=on||I.brake?0:(this.idle||0)+dt;this.slack=on||I.brake||I.jump&&!SV.easy||I.boost||I.tuck&&!SV.easy?0:(this.slack||0)+dt;const h=1-ss(.8,2.6,this.idle);this.psi+=(kv*(.14+(SV.easy?.50:.38)*h)+(on?0:(tr-this.psi)*.9*h))*dt;this.carve=on?ss(.004,.014,abs(kv/max(sp,1)))*(I.steer*kv>0?abs(I.steer):0):0}
+   this.psi=clamp(this.psi,tr-1.1,tr+1.1);this.om=lerp(this.om||0,(this.psi-psi0)/dt,1-exp(-14*dt));this.bk=lerp(this.bk||0,Math.atan(sr),1-exp(-12*dt));
    const s=sin(this.psi),c=cos(this.psi);f.set(s,sx*s+sd*c,-c).normalize();
    this.v.y-=G*dt;this.v.addScaledVector(n,-this.v.dot(n));const s0=this.v.length();
    let vf=this.v.dot(f);const side=this.v.clone().addScaledVector(f,-vf),gr=exp(-(I.brake?2.2:6.5)*dt);side.multiplyScalar(gr);
    let s1=sqrt(vf*vf+side.lengthSq());if(!I.brake)vf+=(s0-s1)*.78;
    const u=abs(this.u)-wid(this.s),pow=ss(2.5,6,u)*.5;
    this.boosting=I.boost&&(this.meter>0||this.hex>0);if(this.boosting&&!(this.hex>0))this.meter=max(0,this.meter-dt*.24);
-   const tk=I.tuck&&!I.jump;let a=-(.38+pow*2.2)-(tk?.00235:.0033)*(this.dr||1)*this.kS*sp*sp-abs(this.yr)*sp*.022-(I.brake?7:0);
+   const tk=I.tuck&&!I.jump;let a=-(.38+pow*2.2)-(tk?.00235:.0033)*(this.dr||1)*this.kS*sp*sp-abs(this.yr)*sp*(this.i?.022:.007)-(I.brake?7:0)+(this.i?0:(this.carve||0)*1.5);if(!this.i)a-=ss(.6,3.2,u)*(.2+sp*.13)*(1+ss(.8,2.2,this.idle)*1.6)+max(ss(1.5,3.5,this.slack)*.0026,ss(1.5,3.5,this.idle)*.0011)*sp*sp;
    if(this.boosting)a+=7.5*clamp((44-sp)/9);if(push)a+=4.2;if(this.fin)a-=3+sp*.12;vf=max(vf+a*dt,push?.5:0);
    this.v.copy(f).multiplyScalar(vf).add(side);
    this.lat=side.length();const vy0=this.v.y,y0=this.y;
@@ -621,13 +623,13 @@ class Rider{
   return[q.join(' '),b*(1+.25*max(0,abs(fl)-1))]}
  land(h,ev){const x=this.x,d=this.d,e=.6,n=this.n;n.set(-(H(x+e,d,0)-H(x-e,d,0))/(2*e),1,(H(x,d+e,0)-H(x,d-e,0))/(2*e)).normalize();this.y=h;const vn=-this.v.dot(n);
   const fe=abs(atan2(sin(this.flip),cos(this.flip))),se=abs(atan2(sin(this.spin*2),cos(this.spin*2)))/2,A=this.airT;this.st='ground';
-  if(A>.35&&(fe>.95+this.kB||se>.98+this.kB||vn>(this.i?40:33))){this.crash(ev);return}
+  const ez=this.i?0:.22;if(A>.35&&(fe>.95+ez+this.kB||se>.98+ez+this.kB||vn>(this.i?40:33))){this.crash(ev);return}
   this.v.addScaledVector(n,vn);const sk=fe>.5||se>.55;if(sk)this.v.multiplyScalar(.82);
   this.abv=min(1,vn/11);this.P.ab=max(this.P.ab,min(1.15,vn/10));
   const sw=Math.round(this.spin/PI)%2!=0;this.spin=atan2(sin(this.spin),cos(this.spin));this.flip=atan2(sin(this.flip),cos(this.flip));
   if(A>.35){ev('land',this,vn);const q=this.cm.userData.u.dust;q.value=min(.62,q.value+.07)}
   const[t,b]=this.name_();let p=b+(A>1.2?A*120:0);if(p>60&&A>.4){p*=sk?.6:1;if(this.hex>0)p*=2;ev('trick',this,(t||(A>1.3?'Big Air':'Clean Landing'))+(sk?', sketchy':sw?', switch':''),Math.round(p/10)*10)}this.rot=null;this.rs=0;this.plan=null;this.psi=atan2(this.v.x,-this.v.z);{const t=head(this.s);this.psi=clamp(this.psi,t-1.2,t+1.2)}}
- crash(ev){this.st='crash';this.crT=1.5;this.v.multiplyScalar(.7);this.v.y=2.5;this.meter=max(0,this.meter-.25);this.hex=0;this.gt={};this.rot=null;ev('crash',this)}
+ crash(ev){this.st='crash';this.crT=this.i?1.5:1.05;this.v.multiplyScalar(.7);this.v.y=2.5;this.meter=max(0,this.meter-.25);this.hex=0;this.gt={};this.rot=null;ev('crash',this)}
  hit(ev){if(abs(this.u)<wid(this.s)+3)return;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const t of TREES.get(tkey(this.x+i*10,this.d+j*10))||[]){const dx=this.x-t[0],dd=this.d-t[1],r=t[2]+.3,q=dx*dx+dd*dd;if(q<r*r&&this.y<H(t[0],t[1],0)+4){const l=sqrt(q)||1;this.x=t[0]+dx/l*r;this.d=t[1]+dd/l*r;if(this.spd()>9)this.crash(ev);this.v.x+=dx/l*5;return}}}
  /* pose: hips, spine, hands and feet are targets; IK fills in knees and elbows */
  pose(dt,I){const P=this.P,to=(k,v,r)=>P[k]+=(v-P[k])*(1-exp(-r*dt)),S=this.S??={},spg=(k,v,w,z)=>{const n=dt>.02?3:1,h=dt/n;for(let i=0;i<n;i++){S[k]=(S[k]||0)+((v-P[k])*w*w-2*z*w*(S[k]||0))*h;P[k]+=S[k]*h}},sp=this.spd(),air=this.st=='air',rail=this.st=='rail',cr=this.st=='crash';this.t=(this.t||rnd()*9)+dt;const t=this.t;
@@ -809,7 +811,7 @@ let PROBE=[];function probes(){scene.environment=null;PROBE.forEach(q=>q[2].disp
 const probeAt=d=>{let b=PROBE[0];for(const p of PROBE)if(abs(p[0]-d)<abs(b[0]-d))b=p;if(b&&scene.environment!=b[1])scene.environment=b[1]};
 
 /* ---------- saved progress and settings (kept in this browser) ---------- */
-const SV={sel:0,gear:'board',mode:'tour',ev:0,course:0,event:'race',round:0,deck:0,med:[],up:[],bt:[],bs:[],bestT:0,bestS:0,gfx:'auto',size:1,alpha:.75,swap:false,easy:false,shake:true,cam:1,mv:.85,fv:1,bind:{}};
+const SV={sel:0,gear:'board',mode:'tour',ev:0,course:0,event:'race',round:0,deck:0,med:[],up:[],bt:[],bs:[],bestT:0,bestS:0,gfx:'auto',size:1,alpha:.75,swap:false,easy:false,riv:1,shake:true,cam:1,mv:.85,fv:1,bind:{}};
 try{Object.assign(SV,JSON.parse(localStorage.spSave||'{}'));}catch{}
 if(SV.mode=='season')SV.mode='tour';while(SV.med.length<5)SV.med.push([0,0]);while(SV.up.length<6)SV.up.push([0,0,0,0]);
 const save=()=>{try{localStorage.spSave=JSON.stringify(SV)}catch{}};
@@ -834,10 +836,12 @@ for(const ev of['touchmove','gesturestart','dblclick'])document.addEventListener
 function padIn(){let p;try{p=[...navigator.getGamepads?.()||[]].find(Boolean)}catch{}if(!p)return null;const b=i=>p.buttons[i]?.pressed?1:0,dz=v=>abs(v)<.18?0:v;return{x:dz(p.axes[0]||0)+b(15)-b(14),y:dz(p.axes[1]||0)+b(13)-b(12),j:b(0),g:b(2)|b(3),b:b(7)|b(5)}}
 function readIn(I){const k=a=>keys[a]?1:0,a=n=>k(kc(n)),g=padIn()||{x:0,y:0,j:0,g:0,b:0};const x=clamp(tc.x+g.x+(a('right')|k('KeyD'))-(a('left')|k('KeyA')),-1,1),y=clamp(tc.y+g.y+(a('down')|k('KeyS'))-(a('up')|k('KeyW')),-1,1);
  I.steer=abs(x)<.08?0:x;I.spin=x;I.flip=abs(y)>.35?y:0;I.tuck=y<-.4;I.brake=y>.6;I.jump=!!(a('jump')|tc.j|g.j);I.boost=!!(a('boost')|k('ShiftRight')|tc.b|g.b);
+ // a direction already held at take-off keeps meaning steer or tuck, not spin or flip, until the thumb moves back
+ const air=me.st=='air';if(air&&!wasAir){hopY=abs(y)>.35;hopX=me.coy>0&&abs(x)>.2}wasAir=air;if(abs(y)<.3)hopY=false;if(abs(x)<.2)hopX=false;if(hopY)I.flip=0;if(hopX)I.spin=0;
  let q=null;for(const c of PLAIN)if(a(c))q=c;if(tc.t)q='tail';if(tc.m)q='method';if(!q&&(tc.g||g.g)){grabPick??=y<-.5?'nose':y>.5?'tail':x<-.4?'melon':x>.4?'mute':(grabN++%2?'method':'indy');q=grabPick}else if(!q)grabPick=null;I.grab=q;
  // easy controls: tuck and take off by themselves
  if(SV.easy){if(me.st=='ground'){if(!I.brake)I.tuck=abs(x)<.5;const n=KICK.some(K=>K[2]>1.5&&me.s>K[0]-13&&me.s<K[0]-.8&&abs(me.u-K[1])<K[2]+.6);I.jump=I.jump||n}else I.tuck=false}}
-let grabN=0,rebind=null;
+let wasAir=false,hopX=false,hopY=false,grabN=0,rebind=null;
 
 /* ---------- race ---------- */
 let state='load',paused=false,clock=0,cd=0,camT=0,shake=0,riders=[],me,trk=[],glow,freeze=0;
@@ -867,8 +871,8 @@ function ai(r,I,dt){Object.assign(I,I0());I.grab=null;const la=9+r.spd()*.75;let
  if(split(r.s+la)[0]>.15)off=(r.i%2?-1:1)*9.5;
  r.off=lerp(r.off??off,off,1-exp(-1.5*dt));const w=wid(r.s+la)-1.4,t=at(r.s+la,clamp(r.off-Math.sign(kap(r.s+la))*min(1,abs(kap(r.s+la))*60)*2,-w,w)),h=atan2(t[0]-r.x,t[1]-r.d);if(r.st=='ground'){I.steer=clamp(atan2(sin(h-r.psi),cos(h-r.psi))*4,-1,1);I.tuck=abs(I.steer)<.45;let near=false;for(const K of KICK)if(K[2]>1.5&&r.s>K[0]-13&&r.s<K[0]-.9&&abs(r.u-K[1])<K[2]+1)near=true;I.jump=near}
  if(r.st=='air'){if(r.airT<.03&&!r.plan||r.airT<.02){const t=r.ttg();if(t>.7){const T_=t*.80,s=(r.i%2?1:-1)*PI*(1+floor(rnd()*min(4,t*2.2))),f=rnd()<.4&&t>1.05?2*PI*(rnd()<.7?1:-1):0;r.plan=[s/T_,f/T_,T_];r.gk=PLAIN[floor(rnd()*6)]}else r.plan=null}if(r.plan&&r.airT>.25&&r.gk)I.grab=r.gk}
- const gap=me.s-r.s;r.dr=clamp(r.skill+.26-hard*.075-gap*.004,.80-hard*.025,1.75);I.boost=gap>45&&r.st=='ground'}
-function reset(){riders.forEach((r,i)=>{r.reset();r.lane=[0,-3.4,3,-1.5,4.6,1.5][i];r.skill=[1,1.0,1.08,1.0,1.13,1.03][i];r.off=null;r.place=0});clock=0;hot=0;camI=false;freeze=0;for(const t of trk){t.a.fill(0);t.g.attributes.al.needsUpdate=true}}
+ const gap=me.s-r.s;const lv=[.44,.22,-.06][SV.riv??1];r.dr=clamp(r.skill+.26+lv-hard*.06-(gap<0?((me.idle||0)<2?gap*.010:0):gap*.0022),.86-hard*.02,2.5);I.boost=gap>60&&r.st=='ground'}
+function reset(){riders.forEach((r,i)=>{r.reset();r.idle=r.carve=r.slack=0;r.lane=[0,-3.4,3,-1.5,4.6,1.5][i];r.skill=[1,1.0,1.08,1.0,1.13,1.03][i];r.off=null;r.place=0});clock=0;hot=0;camI=false;freeze=0;for(const t of trk){t.a.fill(0);t.g.attributes.al.needsUpdate=true}}
 let camI=false,cr_=0;const cp=V(),cl=V(),tmp=V();
 function cast(){me.dress(CAST[SV.sel]);me.kit(SV.gear);riders.forEach((r,i)=>{if(i)r.kit(i%2?'board':'ski')});let k=0;for(const r of riders)if(r!=me){if(k==SV.sel)k++;r.dress(CAST[k++])}[...$('prog').children].forEach((e,i)=>e.style.background=riders[i].c[i?0:2])}
 let built=-1,busy=false;
@@ -880,7 +884,7 @@ async function start(){if(busy)return;AU.go();AU.play();
  if(built!=SV.course){busy=true;for(const i of['menu','res','pause'])$(i).hidden=true;$('lo').hidden=false;$('loN').textContent=COURSES[SV.course].n;$('loT').textContent=COURSES[SV.course].t;const say_=(t,p)=>{$('loS').textContent=t;$('loB').style.transform=`scaleX(${p})`};state='load';
   try{await build(SV.course,say_);say_('Polishing ice',.85);await new Promise(r=>setTimeout(r,20));reset();cast();probes()}catch(e){console.error(e)}$('lo').hidden=true;busy=false}
  go_()}
-function go_(){let m=SV.mode;goal=null;hard=SV.course*.75+(m=='tour'&&SV.round?1.1:0);if(m=='tour'){m=SV.event;goal=[m,SV.course,SV.round]}mode=m;const solo=mode!='race';cast();riders.forEach(r=>{r.out=solo&&r!=me;r.root.visible=!r.out});
+function go_(){let m=SV.mode;goal=null;hard=(SV.course?SV.course*.35:-4.5)+(m=='tour'&&SV.round?.8:0);if(m=='tour'){m=SV.event;goal=[m,SV.course,SV.round]}mode=m;const solo=mode!='race';cast();riders.forEach(r=>{r.out=solo&&r!=me;r.root.visible=!r.out});
  setTimeout(()=>AU.tag(),4200);reset();if(solo){me.u=0;[me.x,me.d]=at(me.s,0);me.y=H(me.x,me.d)}setGoals();$('gl').style.opacity=1;goalT=11;state='race';paused=false;cd=mode=='practice'?1.2:3.6;for(const i of['menu','res','pause','set'])$(i).hidden=true;$('hud').hidden=false;$('pos').hidden=solo;$('back').hidden=$('back2').hidden=mode!='practice';[...$('prog').children].forEach((e,i)=>e.hidden=solo&&i>0);showTouch(touchUI);document.activeElement?.blur();
  try{screen.orientation?.lock?.('landscape').catch(()=>{})}catch{}}
 function toMenu(){look=SV.sel;state='menu';paused=false;for(const i of['res','pause','hud','set'])$(i).hidden=true;showTouch(false);riders.forEach(r=>{r.out=false;r.root.visible=true});reset();cd=0;$('menu').hidden=false;drawMenu()}
@@ -947,7 +951,7 @@ function tick(dt,raw=0,noDraw){if(needSize&&!noDraw)size();const t=(uni.time.val
  if(!noDraw)draw();
  // keep it smooth: drop resolution if frames run long
  if(SV.gfx=='auto'&&raw>0&&raw<200){ft=lerp(ft,raw,.04);if((qT+=dt)>2.5){if(ft>21&&Q>.7){Q=max(.7,Q*.8);needSize=true;qT=0}else if(ft>26&&fin.uniforms.aok.value){fin.uniforms.aok.value=0;qT=0}else if(ft>30&&sun.shadow.mapSize.x>1100){sun.shadow.mapSize.setScalar(1024);sun.shadow.map?.dispose();sun.shadow.map=null;qT=0}else qT=1}}}
-const HOW=()=>TOUCH?['<b>Left thumb</b> steers. Up tucks, down brakes','<b>Jump</b> hold, then let go at the lip','<b>In the air</b> left and right spin, up and down flip','<b>Grab, Tail, Method</b> hold in the air. Grab changes with thumb direction','<b>Orange rails</b> cut across hairpins. Jump on at the inside edge','<b>Goals</b> three each run, 2,500 points apiece','<b>Boost</b> spends the meter','<b>On Air</b> with the meter full, grabs become signature tricks']:['<b>'+['left','right','up','down'].map(a=>kn(kc(a))).join(', ')+'</b> steer, tuck, brake','<b>'+kn(kc('jump'))+'</b> hold, then let go at the lip','<b>In the air</b> steering spins, tuck and brake flip','<b>'+PLAIN.map(a=>kn(kc(a))).join(' ')+'</b> hold for grabs','<b>'+kn(kc('boost'))+'</b> boost, <b>P</b> pause','<b>On Air</b> with the meter full, grabs become signature tricks'];
+const HOW=()=>TOUCH?['<b>Left thumb</b> steers. Up tucks, down brakes','<b>Jump</b> hold, then let go at the lip','<b>In the air</b> left and right spin, up and down flip. Let the stick go first if you were holding it','<b>Grab, Tail, Method</b> hold in the air. Grab changes with thumb direction','<b>Orange rails</b> cut across hairpins. Jump on at the inside edge','<b>Goals</b> three each run, 2,500 points apiece','<b>Boost</b> spends the meter','<b>On Air</b> with the meter full, grabs become signature tricks']:['<b>'+['left','right','up','down'].map(a=>kn(kc(a))).join(', ')+'</b> steer, tuck, brake','<b>'+kn(kc('jump'))+'</b> hold, then let go at the lip','<b>In the air</b> steering spins, tuck and brake flip','<b>'+PLAIN.map(a=>kn(kc(a))).join(' ')+'</b> hold for grabs','<b>'+kn(kc('boost'))+'</b> boost, <b>P</b> pause','<b>On Air</b> with the meter full, grabs become signature tricks'];
 const bar=(v,u)=>`<i>${'<u></u>'.repeat(v)}${'<b></b>'.repeat(u)}${'<s></s>'.repeat(max(0,7-v-u))}</i>`,dot=v=>`<em class="m${v}"></em>`;let look=SV.sel,ready=false;
 const mapOf=c=>{let t=0,x=0,y=0,P=[[0,0]];for(const[l,a]of c.seg){const n=a?8:2;for(let i=0;i<n;i++){t+=a/n/2;x+=sin(t)*l/n;y+=cos(t)*l/n;t+=a/n/2;P.push([x,y])}}const X=P.map(p=>p[0]),Y=P.map(p=>p[1]),a=min(...X),b=max(...X),h=max(...Y),q=min(66/(b-a),92/h);return`<svg viewBox="0 0 76 100" aria-hidden="true"><polyline points="${P.map(p=>((p[0]-(a+b)/2)*q+38).toFixed(1)+','+(p[1]*q+4).toFixed(1)).join(' ')}"/><circle cx="${(38-(a+b)/2*q).toFixed(1)}" cy="4" r="3.4"/></svg>`};
 function drawMenu(){$('bM').textContent=SV.gear=='ski'?'Daffy':'Method';for(const b of document.querySelectorAll('#modes button'))b.setAttribute('aria-pressed',b.dataset.m==SV.mode);for(const b of document.querySelectorAll('#gear button'))b.setAttribute('aria-pressed',b.dataset.g==SV.gear);
@@ -968,7 +972,7 @@ $('rs').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled||points
 $('dk').onclick=()=>{let i=SV.deck;do i=(i+1)%DECKS.length;while(!openD(DECKS[i]));SV.deck=i;save();const nx=DECKS.find(d=>!openD(d));drawMenu();if(!i&&nx)$('dn').textContent=`${DECKS[0].n}. Next at ${nx.u} points`};
 const pick=d=>{look=(look+d+CAST.length)%CAST.length;if(openR(CAST[look])){SV.sel=look;save()}drawMenu()};$('rp').onclick=()=>pick(-1);$('rx').onclick=()=>pick(1);
 // settings
-const OPT=[['gfx','Graphics',[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High']],gfx],['cam','Camera',[[0,'Close'],[1,'Normal'],[2,'Far']]],['shake','Camera shake',[[true,'On'],[false,'Off']]],['easy','Easy controls',[[false,'Off'],[true,'On']],null,'Tucks and jumps for you'],['size','Touch button size',[[.8,'Small'],[1,'Normal'],[1.2,'Large']],touchLook],['alpha','Touch button strength',[[.4,'Faint'],[.75,'Normal'],[1,'Solid']],touchLook],['swap','Touch layout',[[false,'Stick left'],[true,'Stick right']],touchLook],['fv','Sound effects',[[0,'Off'],[.5,'Quiet'],[1,'Full']],()=>AU.vol_()],['mv','Music volume',[[.3,'Low'],[.6,'Medium'],[.85,'Full']]]];
+const OPT=[['gfx','Graphics',[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High']],gfx],['cam','Camera',[[0,'Close'],[1,'Normal'],[2,'Far']]],['shake','Camera shake',[[true,'On'],[false,'Off']]],['riv','Rivals',[[0,'Relaxed'],[1,'Normal'],[2,'Fierce']]],['easy','Easy controls',[[false,'Off'],[true,'On']],null,'Tucks and jumps for you'],['size','Touch button size',[[.8,'Small'],[1,'Normal'],[1.2,'Large']],touchLook],['alpha','Touch button strength',[[.4,'Faint'],[.75,'Normal'],[1,'Solid']],touchLook],['swap','Touch layout',[[false,'Stick left'],[true,'Stick right']],touchLook],['fv','Sound effects',[[0,'Off'],[.5,'Quiet'],[1,'Full']],()=>AU.vol_()],['mv','Music volume',[[.3,'Low'],[.6,'Medium'],[.85,'Full']]]];
 function drawSet(){$('opts').innerHTML=OPT.map(([k,l,v,,n],i)=>`<div><span>${l}${n?`<small>${n}</small>`:''}</span><div class="seg">${v.map(([,t],j)=>`<button data-o="${i}" data-v="${j}" aria-pressed="${SV[k]===v[j][0]}">${t}</button>`).join('')}</div></div>`).join('')}
 $('opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=OPT[b.dataset.o];SV[o[0]]=o[2][b.dataset.v][0];save();o[3]?.();drawSet()};
 function drawKeys(){$('kb').innerHTML=Object.entries(ACT).map(([a,[l]])=>`<button data-a="${a}"><span>${l}</span><b>${rebind==a?'Press a key':kn(kc(a))}</b></button>`).join('')}
